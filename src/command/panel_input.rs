@@ -102,7 +102,7 @@ impl PanelInput {
                         modifiers: KeyModifiers::NONE,
                     }),
                 ..
-            } => self.on_mouse(timed_event, *kind, *column, *row),
+            } => self.on_mouse(timed_event, *kind, *column, *row, app_panels, app_state, con),
             TimedEvent {
                 key_combination: Some(key),
                 ..
@@ -379,6 +379,43 @@ impl PanelInput {
         None
     }
 
+    fn find_double_click_verb<'c>(
+        panels: &AppPanels,
+        app_state: &AppState,
+        con: &'c AppContext,
+    ) -> Option<&'c Verb> {
+        let active_sel_info = panels.state().sel_info(app_state);
+        for verb in con.verb_store.verbs() {
+            if !verb.double_click {
+                continue;
+            }
+            let Some(panel_state) = panels.state_by_ref(verb.impacted_panel) else {
+                continue;
+            };
+            if !verb.can_be_called_in_panel(panel_state.get_type()) {
+                continue;
+            }
+            let nasi;
+            let sel_info = if verb.impacted_panel.is_default() {
+                &active_sel_info
+            } else {
+                nasi = panel_state.sel_info(app_state);
+                &nasi
+            };
+            if !sel_info.is_accepted_by(verb.selection_condition) {
+                continue;
+            }
+            if !verb.file_extensions.is_empty() {
+                let extension = sel_info.extension();
+                if !extension.is_some_and(|ext| verb.file_extensions.iter().any(|ve| ve == ext)) {
+                    continue;
+                }
+            }
+            return Some(verb);
+        }
+        None
+    }
+
     /// Consume the event, maybe change the input, return a command
     fn on_mouse(
         &mut self,
@@ -386,6 +423,9 @@ impl PanelInput {
         kind: MouseEventKind,
         column: u16,
         row: u16,
+        panels: &AppPanels,
+        app_state: &AppState,
+        con: &AppContext,
     ) -> Command {
         if self.input_field.apply_timed_event(timed_event) {
             Command::empty()
@@ -393,7 +433,14 @@ impl PanelInput {
             match kind {
                 MouseEventKind::Up(MouseButton::Left) => {
                     if timed_event.double_click {
-                        Command::DoubleClick(column, row)
+                        if let Some(verb) = Self::find_double_click_verb(panels, app_state, con) {
+                            Command::VerbTrigger {
+                                verb_id: verb.id,
+                                input_invocation: None,
+                            }
+                        } else {
+                            Command::DoubleClick(column, row)
+                        }
                     } else {
                         Command::Click(column, row)
                     }

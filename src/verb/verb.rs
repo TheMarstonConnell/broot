@@ -78,6 +78,9 @@ pub struct Verb {
 
     /// The panel on which the verb applies (even if triggered from another panel)
     pub impacted_panel: PanelReference,
+
+    /// whether this verb is triggered by a double-click
+    pub double_click: bool,
 }
 
 impl PartialEq for Verb {
@@ -129,6 +132,7 @@ impl Verb {
             show_in_doc: true,
             panels: Vec::new(),
             impacted_panel: PanelReference::default(),
+            double_click: false,
         })
     }
     pub fn with_key(

@@ -430,7 +430,12 @@ impl VerbStore {
             unchecked_keys.push(key.clone());
         }
         let mut checked_keys = Vec::new();
+        let mut has_double_click = false;
         for key in &unchecked_keys {
+            if key.eq_ignore_ascii_case("double-click") {
+                has_double_click = true;
+                continue;
+            }
             let key = crokey::parse(key)?;
             if keys::is_reserved(key) {
                 return Err(ConfError::ReservedKey {
@@ -517,6 +522,9 @@ impl VerbStore {
             .map(VerbDescription::from_text)
             .unwrap_or_else(|| VerbDescription::from_code(execution.to_string()));
         let verb = self.add_verb(invocation.as_deref(), execution, description)?;
+        if has_double_click {
+            verb.double_click = true;
+        }
         for extension in &vc.extensions {
             verb.file_extensions.push(extension.clone());
         }
